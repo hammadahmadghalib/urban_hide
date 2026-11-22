@@ -48,8 +48,11 @@
       <div class="card" data-id="${p.id}">
         <div class="card-img">
           <img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.src='https://placehold.co/600x800/141414/333?text=Urban+Hide'">
+          
           ${p.badge ? `<span class="card-badge">${escapeHtml(p.badge)}</span>` : ""}
-          ${!p.inStock ? `<span class="card-badge" style="background:#ef4444;color:#fff;left:auto;right:1rem;">Sold Out</span>` : ""}
+          
+          <!-- PREMIUM SOLD OUT TAG -->
+          ${!p.inStock ? `<div class="badge-soldout">SOLD OUT</div>` : ""}
           
           <!-- THREE DOT MENU -->
           <div class="card-options">
@@ -72,7 +75,7 @@
             <span>${formatPrice(p.price)}</span>
           </div>
           
-          <!-- NEW: SIZES ON CARD -->
+          <!-- SIZES ON CARD -->
           ${sizes.length > 0 ? `
             <div class="card-sizes">
               ${sizes.map(s => `<span class="card-size-tag">${escapeHtml(s)}</span>`).join("")}
