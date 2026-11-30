@@ -21,6 +21,42 @@
     showToast._t = setTimeout(function () { t.className = "admin-toast"; }, 3000);
   }
 
+  /* ========== ADMIN LOGIN ========== */
+  var TOKEN_KEY = "uh_admin_password";
+
+  function askPassword() {
+    return new Promise(function (resolve) {
+      var box = document.createElement("form");
+      box.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0d1117;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:16px;color:#fff";
+      box.innerHTML = '<label for="adminPass">Admin password</label><input id="adminPass" type="password" autocomplete="current-password" required style="padding:10px;width:100%;max-width:280px"><button type="submit" class="btn-admin btn-admin-primary">Continue</button>';
+      box.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var value = box.querySelector("input").value;
+        box.remove();
+        resolve(value);
+      });
+      document.body.appendChild(box);
+      box.querySelector("input").focus();
+    });
+  }
+
+  // Har change request ke sath password jata hai; server usay check karta hai
+  async function adminFetch(url, options) {
+    var password = sessionStorage.getItem(TOKEN_KEY);
+    if (!password) {
+      password = await askPassword();
+      sessionStorage.setItem(TOKEN_KEY, password);
+    }
+    var headers = Object.assign({}, options.headers, { Authorization: "Bearer " + password });
+    var res = await fetch(url, Object.assign({}, options, { headers: headers }));
+    if (res.status === 401) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      showToast("Wrong password. Please try again.", "error");
+    }
+    if (!res.ok) throw new Error("Request failed");
+    return res;
+  }
+
   /* ========== FETCH DATA ========== */
   async function loadData() {
     try {
@@ -158,7 +194,7 @@
       };
 
       try {
-        var res = await fetch('/api/products', {
+        var res = await adminFetch('/api/products', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(pData)
@@ -190,7 +226,7 @@
       if (action === "delete") {
         if (!confirm('Delete "' + p.name + '"?')) return;
         try {
-          await fetch('/api/products?id=' + id, { method: 'DELETE' });
+          await adminFetch('/api/products?id=' + encodeURIComponent(id), { method: 'DELETE' });
           showToast("Product deleted!", "success");
           loadData();
         } catch (err) { showToast("Delete failed.", "error"); }
@@ -203,7 +239,7 @@
       if (action === "stock") updatedData.inStock = !p.inStock;
 
       try {
-        await fetch('/api/products', {
+        await adminFetch('/api/products', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(updatedData)
@@ -254,7 +290,7 @@
       btn.disabled = true;
 
       try {
-        var res = await fetch('/api/products', {
+        var res = await adminFetch('/api/products', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(newSettings)
