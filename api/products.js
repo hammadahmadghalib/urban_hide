@@ -1,14 +1,30 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 
 const sql = neon(process.env.DATABASE_URL);
 
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Credentials', true);
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader('Access-Control-Allow-Headers', 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version');
+const hash = (value) => createHash('sha256').update(value).digest();
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
+function isAdmin(req) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return false;
+  return timingSafeEqual(hash(header.slice(7)), hash(process.env.ADMIN_PASSWORD));
+}
+
+// Asal error sirf server logs mein jaye, user ko nahi
+function fail(res, error) {
+  console.error(error);
+  return res.status(500).json({ error: 'Server error' });
+}
+
+export default async function handler(req, res) {
+  // Sirf GET public hai. Baqi har request ke liye admin password zaroori hai.
+  if (req.method !== 'GET') {
+    if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.length < 12) {
+      return res.status(503).json({ error: 'Admin access is not configured' });
+    }
+    if (!isAdmin(req)) return res.status(401).json({ error: 'Unauthorized' });
+  }
 
   // GET: Load products
   if (req.method === 'GET') {
@@ -40,7 +56,7 @@ export default async function handler(req, res) {
 
       return res.status(200).json({ products: formattedProducts, settings: formattedSettings });
     } catch (error) {
-      return res.status(500).json({ error: error.message });
+      return fail(res, error);
     }
   }
 
@@ -58,7 +74,7 @@ export default async function handler(req, res) {
       `;
       return res.status(200).json({ success: true });
     } catch (error) {
-      return res.status(500).json({ error: error.message });
+      return fail(res, error);
     }
   }
 
@@ -77,8 +93,7 @@ export default async function handler(req, res) {
       `;
       return res.status(200).json({ success: true });
     } catch (error) {
-      console.error("PUT Error:", error);
-      return res.status(500).json({ error: error.message });
+      return fail(res, error);
     }
   }
 
@@ -90,7 +105,7 @@ export default async function handler(req, res) {
       await sql`DELETE FROM products WHERE id = ${id}`;
       return res.status(200).json({ success: true });
     } catch (error) {
-      return res.status(500).json({ error: error.message });
+      return fail(res, error);
     }
   }
 
